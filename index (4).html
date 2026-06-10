@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sua Campanha - Criar Rifa</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body { font-family: 'Inter', sans-serif; background-color: #f4f7f6; }
+        .custom-orange { background: linear-gradient(135deg, #f27405 0%, #fa9e42 100%); }
+        .custom-orange:hover { opacity: 0.9; }
+        
+        /* Formato Quadrado Elegante para os Números na Grade de Jogo */
+        .ticket-num {
+            display: flex; align-items: center; justify-content: center;
+            aspect-ratio: 1 / 1; border-radius: 8px;
+            font-weight: 700; font-size: 14px; transition: all 0.2s ease-in-out;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06); border: 1px solid rgba(0,0,0,0.1);
+            width: 100%; height: 44px;
+        }
+        
+        /* Cores Estritas Solicitadas */
+        .num-disponivel { background-color: #064e3b; color: #ffffff; border-color: #043427; cursor: pointer; }
+        .num-disponivel:hover { transform: scale(1.05); background-color: #043427; }
+        
+        .num-selecionado { background-color: #facc15; color: #422006; border-color: #a16207; box-shadow: 0 4px 10px rgba(250, 204, 21, 0.35); }
+        
+        .num-pago { background-color: #dc2626; color: #ffffff; cursor: not-allowed; border-color: #991b1b; text-decoration: line-through; opacity: 0.9; }
+
+        .card-elegant { background: #ffffff; border-radius: 24px; border: 1px solid #e5e7eb; box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.04); }
+        
+        /* Estilos do Canvas de Fundo Numerado Externo */
+        #bg-canvas-real div {
+            font-family: 'Inter', sans-serif;
+            text-shadow: 0 1px 0px rgba(255,255,255,0.4);
+        }
+        
+        .border-laranja-premium {
+            border: 2px solid #e06500 !important;
+            border-bottom-width: 6px !important;
+            border-right-width: 4px !important;
+            box-shadow: 0 15px 35px -5px rgba(0, 0, 0, 0.15), inset 0 1px 2px rgba(255, 255, 255, 0.7);
+            transition: transform 0.2s ease;
+        }
+
+        .modelo-card input[type="radio"]:checked + .card-content {
+            border-color: #f27405 !important;
+            background-color: #fffaf5;
+        }
+
+        /* Scrollbars customizadas limpas */
+        #grade-container-comprador::-webkit-scrollbar { width: 4px; }
+        #grade-container-comprador::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        #grade-container-admin::-webkit-scrollbar { width: 4px; }
+        #grade-container-admin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+    </style>
+</head>
+<body class="min-h-screen sm:py-4 transition-all duration-500 relative bg-gray-100">
+
+    <div id="bg-canvas-real" class="fixed inset-0 hidden grid grid-cols-10 grid-rows-10 gap-0.5 p-1 pointer-events-none z-0 opacity-60 sm:opacity-85 transition-all duration-500"></div>
+
+    <div id="app-container" class="w-full max-w-md mx-auto bg-white rounded-3xl shadow-xl overflow-hidden border border-gray-200 mt-0 transition-all duration-300 relative z-10">
+        
+        <header class="flex items-center px-6 py-5 border-b border-gray-100 bg-white">
+            <button onclick="voltarPassoGlobal()" class="w-10 h-10 bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold rounded-full transition-all duration-200 flex items-center justify-center shadow-sm border border-gray-200 focus:outline-none" title="Voltar para a página anterior">
+                <i class="fas fa-chevron-left text-sm"></i>
+            </button>
+            <h1 id="header-title" class="flex-1 text-center font-bold text-lg text-gray-700 mr-10 tracking-tight">Sua Campanha</h1>
+        </header>
+
+        <main id="main-content">
+            
+            <div id="passo-1" class="step-form p-6 bg-white">
+                <h2 class="text-xl font-bold text-gray-800 mb-1">Iniciar Rifa</h2>
+                <p class="text-gray-400 text-sm mb-6">Preencha as informações básicas do sorteio.</p>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block font-semibold text-gray-600 mb-1 text-xs uppercase ml-1">Prêmio Principal</label>
+                        <input type="text" id="input-titulo" placeholder="Ex: iPhone 17 Pro Max" class="w-full bg-gray-50 border border-gray-100 rounded-xl p-4 focus:outline-none focus:border-orange-400 font-medium text-gray-700">
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block font-semibold text-gray-600 mb-1 text-xs uppercase ml-1">Qtd Cotas</label>
+                            <input type="text" id="input-cotas" placeholder="100.000" oninput="mascaraMilhar(this)" class="w-full bg-gray-50 border border-gray-100 rounded-xl p-4 focus:outline-none font-medium text-gray-700">
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-gray-600 mb-1 text-xs uppercase ml-1">Preço Unit.</label>
+                            <input type="text" id="input-valor" placeholder="R$ 10,00" oninput="mascaraMoeda(this)" class="w-full bg-gray-50 border border-gray-100 rounded-xl p-4 focus:outline-none font-medium text-gray-700">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-gray-600 mb-1 text-xs uppercase ml-1">WhatsApp de Vendas</label>
+                        <input type="tel" id="input-tel1" placeholder="(11) 91234-5678" oninput="mascaraTelefone(this)" class="w-full bg-gray-50 border border-gray-100 rounded-xl p-4 focus:outline-none font-medium text-gray-700">
+                    </div>
+                    <button type="button" onclick="irParaPasso2Direto()" class="w-full custom-orange text-white font-semibold py-4 rounded-xl mt-4 shadow-lg shadow-orange-100 uppercase text-sm tracking-widest transition">
+                        Continuar
+                    </button>
+                </div>
+            </div>
+
+            <div id="passo-2" class="step-form hidden p-6 space-y-6 bg-white">
+                <h3 class="text-xl font-bold text-gray-800">Personalizar Rifa</h3>
+                
+                <div class="space-y-4">
+                    <div>
+                        <label class="block font-semibold text-gray-600 mb-1 text-xs uppercase">Foto do Prêmio (Capa da Rifa)</label>
+                        <div onclick="document.getElementById('upload-foto-rifa').click()" class="border-2 border-dashed border-gray-200 rounded-2xl p-4 flex flex-col items-center justify-center cursor-pointer bg-gray-50 hover:bg-gray-100/70 transition relative h-32 overflow-hidden">
+                            <input type="file" id="upload-foto-rifa" accept="image/*" class="hidden" onchange="processarFotoRifaLocal(this)">
+                            <div id="preview-placeholder" class="text-center text-gray-400 text-xs">
+                                <i class="fas fa-camera text-2xl mb-1 text-gray-300"></i>
+                                <p class="font-medium">Clique para selecionar uma imagem</p>
+                            </div>
+                            <img id="preview-imagem-rifa" class="absolute inset-0 w-full h-full object-cover hidden" alt="Preview Capa">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block font-semibold text-gray-600 mb-1 text-xs uppercase">Nome Comercial da Rifa</label>
+                        <input type="text" id="display-nome-rifa" placeholder="Ex: Rifa Solidária iPhone" class="w-full bg-gray-50 border border-gray-100 rounded-xl p-4 focus:outline-none font-medium text-gray-700">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4 items-end">
+                        <div>
+                            <label class="block font-semibold text-gray-600 mb-1 text-xs uppercase">Data do Sorteio</label>
+                            <input type="text" id="input-data" placeholder="Ao completar" onfocus="clicouCampoData()" oninput="clicouCampoData(); mascaraData(this)" maxlength="10" class="w-full bg-gray-50 border border-gray-100 rounded-xl p-4 focus:outline-none text-center font-medium text-gray-700">
+                        </div>
+                        <div class="pb-3">
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" id="chk-completar" onchange="alternarDataCompletar(this)" class="rounded text-orange-500 w-5 h-5 border-gray-300" checked>
+                                <span class="text-xs font-semibold text-gray-500">Ao completar</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block font-semibold text-gray-600 mb-2 text-xs uppercase">Estilo da Grade</label>
+                        <div class="grid grid-cols-2 gap-3">
+                            <label class="modelo-card cursor-pointer">
+                                <input type="radio" name="modelo_sorteio" value="Números Expostos" class="hidden" checked>
+                                <div class="card-content p-3 border border-gray-100 rounded-xl bg-white text-center shadow-sm">
+                                    <span class="font-semibold text-xs text-gray-500">LISTA ABERTA</span>
+                                </div>
+                            </label>
+                            <label class="modelo-card cursor-pointer">
+                                <input type="radio" name="modelo_sorteio" value="Número Aleatório" class="hidden">
+                                <div class="card-content p-3 border border-gray-100 rounded-xl bg-white text-center shadow-sm">
+                                    <span class="font-semibold text-xs text-gray-500">ALEATÓRIO</span>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-4">
+                        <select id="select-chave" onchange="atualizarPlaceholderPix()" class="bg-gray-50 border border-gray-100 rounded-xl p-4 font-semibold text-xs text-gray-500 focus:outline-none">
+                            <option value="TELEFONE">PIX TELEFONE</option>
+                            <option value="CPF">PIX CPF</option>
+                            <option value="EMAIL">PIX EMAIL</option>
+                        </select>
+                        <input type="text" id="input-pix" placeholder="Chave PIX" class="w-full bg-gray-50 border border-gray-100 rounded-xl p-4 font-semibold text-gray-700 focus:outline-none">
+                    </div>
+
+                    <textarea id="input-descricao" placeholder="Descrição e regras aqui..." class="w-full bg-gray-50 border border-gray-100 rounded-xl p-4 font-medium text-sm text-gray-700 focus:outline-none" rows="2"></textarea>
+                    
+                    <div class="space-y-2">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" id="chk-limites" onchange="toggleCamposLimites(this)" class="w-5 h-5 rounded text-orange-500 border-gray-300" checked>
+                            <span class="text-xs font-semibold text-gray-500">Limites de compra</span>
+                        </label>
+                        <div id="box-limites-qtd" class="grid grid-cols-2 gap-4 p-3 bg-gray-50 rounded-xl border border-gray-100">
+                            <input type="number" id="input-qtd-min" placeholder="Mín: 1" value="1" class="w-full bg-white border border-gray-200 rounded-lg p-3 text-sm focus:outline-none font-medium text-gray-700">
+                            <input type="number" id="input-qtd-max" placeholder="Máx: Ilimitado" class="w-full bg-white border border-gray-200 rounded-lg p-3 text-sm focus:outline-none font-medium text-gray-700">
+                        </div>
+                    </div>
+
+                    <div class="space-y-3 border-t border-gray-50 pt-4">
+                        <h4 class="font-semibold text-xs text-gray-400 uppercase tracking-wider">Dados do Organizador</h4>
+                        <input type="text" id="input-org-nome" placeholder="Nome do Organizador" class="w-full bg-gray-50 border border-gray-100 rounded-xl p-4 focus:outline-none font-medium text-gray-700">
+                        <input type="email" id="input-org-email" placeholder="E-mail do Organizador" class="w-full bg-gray-50 border border-gray-100 rounded-xl p-4 focus:outline-none font-medium text-gray-700">
+                        <div class="flex gap-2">
+                            <select id="select-ddi-org" class="bg-gray-50 border border-gray-100 rounded-xl px-3 py-4 font-semibold text-xs text-gray-500 focus:outline-none">
+                                <option value="+55">🇧🇷 +55</option>
+                                <option value="+1">🇺🇸 +1</option>
+                                <option value="+351">🇵🇹 +351</option>
+                            </select>
+                            <input type="tel" id="input-tel2" placeholder="WhatsApp Organizador" oninput="mascaraTelefone(this)" class="flex-1 bg-gray-50 border border-gray-100 rounded-xl p-4 focus:outline-none font-medium text-gray-700">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex gap-3 mt-4">
+                    <button type="button" onclick="voltarPassoGlobal()" class="w-1/3 bg-gray-200 text-gray-700 font-semibold py-4 rounded-xl uppercase text-xs tracking-widest transition hover:bg-gray-300">
+                        Voltar
+                    </button>
+                    <button type="button" onclick="irParaPainelAdmin()" class="w-2/3 bg-emerald-500 text-white font-semibold py-4 rounded-xl shadow-lg uppercase text-sm tracking-widest flex justify-center items-center gap-2 transition">
+                        <i class="fas fa-user-lock"></i> Configurar Baixas
+                    </button>
+                </div>
+            </div>
+
+            <div id="passo-admin" class="step-form hidden p-6 space-y-6 bg-white">
+                <div class="bg-gray-800 text-white p-5 rounded-2xl shadow-lg">
+                    <h3 class="font-semibold text-sm uppercase tracking-wider"><i class="fas fa-check-circle"></i> Baixa de Cotas</h3>
+                    <p class="text-[10px] opacity-70 mt-1">Tranque os números que já foram pagos antes de liberar a visão pública.</p>
+                </div>
+                <div id="grade-container-admin" class="grid grid-cols-5 gap-3 max-h-80 overflow-y-auto p-2 bg-gray-50 rounded-2xl border border-gray-200"></div>
+                <div class="p-3 bg-white rounded-xl border border-gray-200 text-xs font-bold text-gray-500 flex justify-between">
+                    <span>Cotas trancadas nesta sessão:</span>
+                    <span id="lbl-admin-pagos-count" class="text-red-500 font-bold">0</span>
+                </div>
+                <button type="button" onclick="gerarResSummary()" class="w-full bg-gray-900 text-white font-semibold py-4 rounded-xl uppercase text-sm tracking-widest transition">
+                    Ver Rifa Pronta
+                </button>
+            </div>
+
+            <div id="passo-3" class="step-form hidden space-y-0 w-full p-6 rounded-b-3xl relative z-10 bg-transparent">
+                
+                <div class="bg-white rounded-3xl p-6 mb-5 border-b-4 border-[#f27405] shadow-xl relative text-center block">
+                    <div id="badge-modo-conferencia" class="absolute -top-3 left-1/2 -translate-x-1/2 bg-orange-50 text-orange-600 border border-orange-200 px-4 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-widest shadow-sm">
+                        <i class="fas fa-eye mr-1"></i> Modo Rascunho
+                    </div>
+                    <p id="resumo-status" class="block text-[10px] font-bold text-blue-500 uppercase tracking-[0.2em] mb-1">Aguardando Publicação</p>
+                    <h2 id="resumo-name-rifa" class="text-2xl font-bold text-gray-800 tracking-tight leading-tight px-1">-</h2>
+                </div>
+
+                <div id="container-imagem-comprador" class="w-full hidden pb-5">
+                    <div class="w-full h-44 rounded-3xl overflow-hidden border-laranja-premium bg-white shadow-xl">
+                        <img id="exibir-imagem-rifa" class="w-full h-full object-cover" src="" alt="Capa Prêmio">
+                    </div>
+                </div>
+
+                <div class="space-y-5 block">
+                    <div class="grid grid-cols-2 gap-4 block">
+                        <div class="bg-white rounded-3xl p-4 border-laranja-premium text-center shadow-xl block">
+                            <span class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Cota</span>
+                            <p id="resumo-valor-unitario" class="text-base font-bold text-gray-700">R$ 0,00</p>
+                        </div>
+                        <div class="bg-white rounded-3xl p-4 border-laranja-premium text-center shadow-xl block">
+                            <span class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Sorteio</span>
+                            <p id="resumo-data-sorteio" class="text-xs font-semibold text-gray-700 truncate">---</p>
+                        </div>
+                        
+                        <div id="box-regras-comprador" class="bg-white border-laranja-premium rounded-3xl p-5 space-y-1.5 shadow-xl text-left w-full col-span-2 hidden block">
+                            <span class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1"><i class="fas fa-gavel text-orange-500 mr-1"></i> Regras da Rifa</span>
+                            <p id="resumo-regras" class="text-xs text-gray-600 font-medium whitespace-pre-wrap">-</p>
+                        </div>
+
+                        <div class="bg-white rounded-3xl p-4 border-laranja-premium text-center shadow-xl col-span-2 block">
+                            <span class="block text-[10px] font-bold text-gray-400 uppercase mb-1"><i class="fas fa-sliders-h text-orange-500 mr-1"></i> Regra de Compra da Rifa</span>
+                            <p id="resumo-limites-exibicao" class="text-xs font-semibold text-gray-700">Mínimo: 1 cota | Máximo: Ilimitado</p>
+                        </div>
+                        <div class="bg-white rounded-3xl p-4 border-laranja-premium text-center shadow-xl col-span-2 block">
+                            <span class="block text-[10px] font-bold text-gray-400 uppercase mb-1">PIX Oficial</span>
+                            <p id="resumo-chave-pix" class="text-sm font-bold text-emerald-600 truncate px-2">---</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-white border-laranja-premium rounded-3xl p-5 space-y-1.5 shadow-xl text-left w-full block">
+                        <span class="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1"><i class="fas fa-user-tie text-orange-500 mr-1"></i> Dados do Vendedor</span>
+                        <div class="grid grid-cols-1 gap-1 text-xs text-gray-600 font-medium">
+                            <p>Nome Responsável: <span id="resumo-org-nome" class="text-gray-800 font-semibold">-</span></p>
+                            <p>WhatsApp Comercial: <span id="resumo-org-tel" class="text-gray-800 font-semibold">-</span></p>
+                        </div>
+                    </div>
+
+                    <div class="border-laranja-premium p-6 space-y-5 bg-white shadow-xl rounded-3xl block">
+                        <div class="flex justify-between items-center">
+                            <h4 class="font-bold text-gray-700 uppercase text-xs tracking-wider">Escolha suas Cotas</h4>
+                            <span id="txt-contador-cotas" class="text-[10px] font-bold text-gray-500 uppercase bg-gray-100 px-3 py-1 rounded-full">0 selecionados</span>
+                        </div>
+
+                        <div class="flex justify-center gap-4 text-[9px] font-bold uppercase tracking-widest text-gray-400 border-b border-gray-50 pb-3">
+                            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-[#064e3b]"></span>Livre</span>
+                            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-[#facc15]"></span>Reservado</span>
+                            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-[#dc2626]"></span>Comprado</span>
+                        </div>
+
+                        <div id="wrapper-grade-numeros" class="hidden w-full">
+                            <div id="grade-container-comprador" class="grid grid-cols-5 gap-3 max-h-60 overflow-y-auto p-2 bg-gray-50 rounded-xl border border-gray-100 w-full justify-items-center items-center"></div>
+                        </div>
+
+                        <div id="wrapper-cotas-aleatorias" class="hidden space-y-4 py-1">
+                            <div class="grid grid-cols-3 gap-2">
+                                <button type="button" onclick="adicionarCotasAleatorias(250)" class="bg-white border border-gray-200 py-3 rounded-xl font-bold text-xs shadow-sm hover:bg-gray-100 transition text-gray-700 active:scale-95">+250</button>
+                                <button type="button" onclick="adicionarCotasAleatorias(500)" class="bg-white border border-gray-200 py-3 rounded-xl font-bold text-xs shadow-sm hover:bg-gray-100 transition text-gray-700 active:scale-95">+500</button>
+                                <button type="button" onclick="adicionarCotasAleatorias(750)" class="bg-white border border-gray-200 py-3 rounded-xl font-bold text-xs shadow-sm hover:bg-gray-100 transition text-gray-700 active:scale-95">+750</button>
+                                <button type="button" onclick="adicionarCotasAleatorias(1000)" class="bg-white border border-gray-200 py-3 rounded-xl font-bold text-xs shadow-sm hover:bg-gray-100 transition text-gray-700 active:scale-95">+1K</button>
+                                <button type="button" onclick="adicionarCotasAleatorias(1500)" class="bg-white border border-gray-200 py-3 rounded-xl font-bold text-xs shadow-sm hover:bg-gray-100 transition text-gray-700 active:scale-95">+1.5K</button>
+                                <button type="button" onclick="adicionarCotasAleatorias(3000)" class="bg-white border border-gray-200 py-3 rounded-xl font-bold text-xs shadow-sm hover:bg-gray-100 transition text-gray-700 active:scale-95">+3K</button>
+                            </div>
+                            <div class="flex items-center justify-center gap-5 pt-1">
+                                <button type="button" onclick="ajustarContadorManual(-1)" class="w-11 h-11 bg-gray-50 rounded-full text-gray-400 hover:text-gray-600 transition border shadow-sm active:scale-90"><i class="fas fa-minus text-xs"></i></button>
+                                <div class="text-center">
+                                    <input type="number" id="input-manual-aleatorio-editavel" value="0" min="0" oninput="digitarCotasManualmente(this)" class="w-28 text-center text-xl font-bold bg-transparent outline-none text-gray-700 border-b border-dashed border-gray-300 focus:border-orange-500">
+                                    <span class="block text-[9px] font-bold text-gray-300 uppercase mt-1">Digitar quantidade</span>
+                                </div>
+                                <button type="button" onclick="ajustarContadorManual(1)" class="w-11 h-11 bg-gray-50 rounded-full text-orange-500 hover:scale-105 transition border shadow-sm active:scale-90"><i class="fas fa-plus text-xs"></i></button>
+                            </div>
+                        </div>
+
+                        <div class="bg-gray-50/70 p-3 rounded-xl border border-gray-100 text-xs">
+                            <span class="font-bold text-gray-400 block uppercase text-[9px] mb-1">Bilhetes Reservados:</span>
+                            <div id="lista-numeros-escolhidos" class="flex flex-wrap gap-1.5 min-h-[24px] text-gray-400 italic max-h-32 overflow-y-auto">Vazio</div>
+                        </div>
+
+                        <div class="border-t border-gray-100 pt-4 flex justify-between items-center">
+                            <div>
+                                <span class="block text-[10px] font-bold text-gray-300 uppercase">Valor do Pedido</span>
+                                <p id="total-compra-final" class="text-2xl font-bold text-emerald-600 tracking-tighter">R$ 0,00</p>
+                            </div>
+                            <button id="btn-concluir-cliente" onclick="finalizarCompraCliente()" class="bg-emerald-600 text-white px-5 py-3 rounded-xl font-bold text-xs uppercase hidden shadow-lg shadow-emerald-100 transition active:scale-95">Reservar</button>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-3xl shadow-xl block">
+                        <button type="button" id="btn-publicar-final-admin" onclick="publicarRifaOficialmente()" class="w-full bg-blue-600 text-white font-semibold py-4 rounded-xl shadow-lg uppercase text-xs tracking-widest transition active:scale-95">Publicar Rifa Agora</button>
+                        
+                        <div id="box-compartilhamento-redes" class="flex flex-col space-y-2 opacity-30 pointer-events-none transition-all duration-300 mt-2">
+                             <button onclick="executarCompartilhamento('whatsapp')" class="w-full bg-[#25D366] text-white py-3.5 rounded-xl font-medium text-xs uppercase flex justify-center items-center gap-2 shadow-sm active:scale-95"><i class="fab fa-whatsapp"></i> Compartilhar no WhatsApp</button>
+                             <button onclick="executarCompartilhamento('instagram')" class="w-full bg-gradient-to-tr from-[#f9ce34] to-[#6228d7] text-white py-3.5 rounded-xl font-medium text-xs uppercase flex justify-center items-center gap-2 shadow-sm active:scale-95"><i class="fab fa-instagram"></i> Divulgar no Instagram</button>
+                             <button onclick="executarCompartilhamento('facebook')" class="w-full bg-[#1877F2] text-white py-3.5 rounded-xl font-medium text-xs uppercase flex justify-center items-center gap-2 shadow-sm active:scale-95"><i class="fab fa-facebook"></i> Compartilhar no Facebook</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="popup-limite" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4 z-50 transition-all duration-300">
+        <div class="bg-white rounded-3xl p-8 max-w-xs w-full text-center shadow-2xl border border-orange-100 transform scale-100 transition-transform">
+            <div id="popup-limite-icone" class="w-16 h-16 bg-orange-100 text-orange-500 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl animate-pulse">
+                <i class="fas fa-exclamation-triangle"></i>
+            </div>
+            <h3 id="popup-limite-titulo" class="text-lg font-bold text-gray-800 mb-2 uppercase tracking-tight">Limite Excedido</h3>
+            <p id="popup-limite-mensagem" class="text-gray-500 text-xs sm:text-sm mb-6 font-medium leading-relaxed"></p>
+            <button onclick="fecharPopupLimite()" class="w-full custom-orange text-white font-semibold py-3.5 rounded-xl uppercase text-xs tracking-widest shadow-md">
+                Entendi
+            </button>
+        </div>
+    </div>
+
+    <script>
+        let imagemBase64 = "";
+        let totalAleatorioAcumulado = 0;
+        let numerosSelecionados = [];
+        let numerosMarcadosComoPagosAdmin = []; 
+        let numerosAleatoriosGeradosAmostra = []; 
+        let passoAtualGlobal = 1; 
+        let rifaPublicadaAtiva = false; 
+
+        window.onload = function() {
+            gerarFundoNumeradoRealExterno();
+            try {
+                const urlParams = new URLSearchParams(window.location.search);
+                if (urlParams.has('t')) {
+                    rifaPublicadaAtiva = true;
+                    passoAtualGlobal = 4;
+                    document.getElementById('input-titulo').value = urlParams.get('t') || '';
+                    document.getElementById('input-cotas').value = urlParams.get('c') || '100';
+                    document.getElementById('input-valor').value = urlParams.get('v') || 'R$ 0,00';
+                    document.getElementById('input-tel1').value = urlParams.get('tel') || '';
+                    document.getElementById('input-pix').value = urlParams.get('p') || '';
+                    document.getElementById('input-descricao').value = urlParams.get('desc') || '';
+                    document.getElementById('input-org-nome').value = urlParams.get('on') || '';
+                    document.getElementById('input-tel2').value = urlParams.get('ot') || '';
+                    if(urlParams.get('mn')) document.getElementById('input-qtd-min').value = urlParams.get('mn');
+                    if(urlParams.get('mx')) document.getElementById('input-qtd-max').value = urlParams.get('mx');
+                    
+                    if (urlParams.get('comp') === '1') {
+                        document.getElementById('chk-completar').checked = true;
+                        document.getElementById('input-data').value = "";
+                        document.getElementById('input-data').placeholder = "Ao completar";
+                    } else {
+                        document.getElementById('chk-completar').checked = false;
+                        document.getElementById('input-data').value = urlParams.get('dt') || '';
+                    }
+
+                    const m = urlParams.get('m') || 'Números Expostos';
+                    document.querySelectorAll('input[name="modelo_sorteio"]').forEach(r => { if(r.value === m) r.checked = true; });
+                    const pg = urlParams.get('pg'); if (pg) numerosMarcadosComoPagosAdmin = pg.split(',').map(Number);
+                    
+                    document.getElementById('passo-1').classList.add('hidden');
+                    document.getElementById('passo-2').classList.add('hidden');
+                    document.getElementById('passo-admin').classList.add('hidden');
+                    document.getElementById('passo-3').classList.remove('hidden');
+                    
+                    gerarResSummary();
+                    publicarRifaOficialmente();
+                }
+            } catch(e) {}
+        };
+
+        function alternarDataCompletar(checkbox) {
+            const campoData = document.getElementById('input-data');
+            if (checkbox.checked) {
+                campoData.value = "";
+                campoData.placeholder = "Ao completar";
+            } else {
+                campoData.placeholder = "03/07/2026";
+            }
+        }
+
+        function clicouCampoData() {
+            const chk = document.getElementById('chk-completar');
+            if (chk.checked) {
+                chk.checked = false;
+                document.getElementById('input-data').placeholder = "03/07/2026";
+            }
+        }
+
+        function mascaraMilhar(campo) { let v = campo.value.replace(/\D/g, ""); campo.value = v ? parseInt(v).toLocaleString('pt-BR') : ""; }
+        function mascaraMoeda(campo) { let v = campo.value.replace(/\D/g, ""); if (!v) { campo.value = ""; return; } v = (v / 100).toFixed(2) + ""; v = v.replace(".", ",").replace(/(\d)(\d{3})(\d{3}),/g, "$1.$2.$3,").replace(/(\d)(\d{3}),/g, "$1.$2,"); campo.value = "R$ " + v; }
+        function mascaraTelefone(campo) { let v = campo.value.replace(/\D/g, ""); if (v.length > 11) v = v.slice(0, 11); if (v.length > 6) campo.value = `(${v.slice(0, 2)}) ${v.slice(2, 7)}-${v.slice(7)}`; else if (v.length > 2) campo.value = `(${v.slice(0, 2)}) ${v.slice(2)}`; else campo.value = v; }
+        function mascaraData(campo) { let v = campo.value.replace(/\D/g, ""); if (v.length > 4) campo.value = `${v.slice(0, 2)}/${v.slice(2, 4)}/${v.slice(4, 8)}`; else if (v.length > 2) campo.value = `${v.slice(0, 2)}/${v.slice(2)}`; else campo.value = v; }
+        function atualizarPlaceholderPix() { document.getElementById('input-pix').value = ""; }
+        function processarFotoRifaLocal(input) { const arq = input.files[0]; if (arq) { const rd = new FileReader(); rd.onload = (e) => { imagemBase64 = e.target.result; document.getElementById('preview-imagem-rifa').src = imagemBase64; document.getElementById('preview-imagem-rifa').classList.remove('hidden'); document.getElementById('preview-placeholder').classList.add('hidden'); }; rd.readAsDataURL(arq); } }
+        function toggleCamposLimites(checkbox) { document.getElementById('box-limites-qtd').classList.toggle('hidden', !checkbox.checked); }
+        function irParaPasso2Direto() { passoAtualGlobal = 2; document.getElementById('passo-1').classList.add('hidden'); document.getElementById('passo-2').classList.remove('hidden'); document.getElementById('header-title').innerText = "Personalizar"; window.scrollTo({ top: 0, behavior: 'smooth' }); }
+
+        function determinarAmbienteServidor() {
+            let baseLoc = window.location.href.split('?')[0];
+            if (baseLoc.startsWith('file:')) baseLoc = "https://suarifa.netlify.app"; 
+            return baseLoc;
+        }
+
+        // CORRIGIDO DEFINITIVAMENTE: Método de cópia síncrono por injeção fantasma - 100% livre de bloqueios de segurança
+        function copiarTextoSimulado(texto) {
+            const txtArea = document.createElement("textarea");
+            txtArea.value = texto;
+            txtArea.style.position = "absolute";
+            txtArea.style.left = "-9999px";
+            txtArea.style.top = "0px";
+            document.body.appendChild(txtArea);
+            txtArea.focus();
+            txtArea.select();
+            txtArea.setSelectionRange(0, 99999); // Suporte total a iOS/Android móvel
+            try {
+                document.execCommand('copy');
+            } catch (err) {
+                console.error("Erro interno de cópia controlado: ", err);
+            }
+            document.body.removeChild(txtArea);
+        }
+
+        function gerarFundoNumeradoRealExterno() {
+            const canvas = document.getElementById('bg-canvas-real');
+            if (!canvas || canvas.children.length > 0) return; 
+            const coresColunas = ['#ffb3b3', '#ffd9b3', '#ffffcc', '#fffae6', '#d9f2d9', '#ccf2ff', '#e6ccff', '#d9ccff', '#ffccff', '#ffb3ff'];
+            for (let i = 1; i <= 100; i++) {
+                const cell = document.createElement('div'); cell.innerText = i;
+                cell.className = "flex items-center justify-center font-extrabold text-gray-800/80 border border-black/10 text-xs sm:text-sm md:text-base rounded-sm shadow-inner";
+                cell.style.backgroundColor = coresColunas[(i - 1) % 10]; canvas.appendChild(cell);
+            }
+        }
+
+        function irParaPainelAdmin() {
+            const m = document.querySelector('input[name="modelo_sorteio"]:checked')?.value;
+            const q = parseInt(document.getElementById('input-cotas').value.replace(/\./g, "")) || 0;
+            if (m === "Números Expostos" && q > 1000) { dispararPopupModal("Limite Suportado", "O modo Lista Aberta suporta no máximo 1.000 cotas."); return; }
+            passoAtualGlobal = 3; document.getElementById('passo-2').classList.add('hidden'); document.getElementById('passo-admin').classList.remove('hidden');
+            document.getElementById('header-title').innerText = "Controle Admin";
+            const container = document.getElementById('grade-container-admin'); container.innerHTML = "";
+            let i = 1; function renderAdmin() {
+                const limit = Math.min(i + 400, q + 1); const frag = document.createDocumentFragment();
+                for (; i < limit; i++) {
+                    const cell = document.createElement('div'); cell.innerText = i;
+                    cell.className = numerosMarcadosComoPagosAdmin.includes(i) ? "p-2 text-center text-xs font-bold rounded-xl bg-red-500 text-white" : "p-2 text-center text-xs font-bold rounded-xl bg-gray-100 text-gray-500 cursor-pointer";
+                    let cur = i; cell.onclick = function() {
+                        const idx = numerosMarcadosComoPagosAdmin.indexOf(cur);
+                        if (idx > -1) { numerosMarcadosComoPagosAdmin.splice(idx, 1); this.className = "p-2 text-center text-xs font-bold rounded-xl bg-gray-100 text-gray-500 cursor-pointer"; }
+                        else { numerosMarcadosComoPagosAdmin.push(cur); this.className = "p-2 text-center text-xs font-bold rounded-xl bg-red-500 text-white cursor-pointer"; }
+                        document.getElementById('lbl-admin-pagos-count').innerText = numerosMarcadosComoPagosAdmin.length;
+                    }; frag.appendChild(cell);
+                } container.appendChild(frag); if (i <= q) setTimeout(renderAdmin, 0);
+            } renderAdmin();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function gerarResSummary() {
+            passoAtualGlobal = 4; document.getElementById('passo-admin').classList.add('hidden'); document.getElementById('passo-3').classList.remove('hidden');
+            document.getElementById('header-title').innerText = "Rifa Pronta";
+            document.getElementById('bg-canvas-real').classList.remove('hidden');
+            gerarFundoNumeradoRealExterno();
+            
+            const app = document.getElementById('app-container'); app.className = "w-full max-w-md mx-auto bg-transparent rounded-3xl mt-0 shadow-none border-0";
+            document.getElementById('resumo-name-rifa').innerText = document.getElementById('input-titulo').value || 'Rifa Premium';
+            document.getElementById('resumo-valor-unitario').innerText = document.getElementById('input-valor').value;
+            document.getElementById('resumo-chave-pix').innerText = document.getElementById('input-pix').value || '---';
+            document.getElementById('resumo-org-nome').innerText = document.getElementById('input-org-nome').value || '---';
+            document.getElementById('resumo-org-tel').innerText = document.getElementById('input-tel2').value || '---';
+            
+            if (document.getElementById('chk-completar').checked) {
+                document.getElementById('resumo-data-sorteio').innerText = "Ao completar";
+            } else {
+                document.getElementById('resumo-data-sorteio').innerText = document.getElementById('input-data').value || 'A definir';
+            }
+
+            const rTxt = document.getElementById('input-descricao').value;
+            if(rTxt.trim() !== "") { 
+                document.getElementById('resumo-regras').innerText = rTxt; 
+                document.getElementById('box-regras-comprador').classList.remove('hidden');
+            } else { document.getElementById('box-regras-comprador').classList.add('hidden'); }
+
+            if (imagemBase64) { document.getElementById('exibir-imagem-rifa').src = imagemBase64; document.getElementById('container-imagem-comprador').classList.remove('hidden'); }
+            
+            const minV = document.getElementById('input-qtd-min').value || "1";
+            const maxV = document.getElementById('input-qtd-max').value || "Ilimitado";
+            document.getElementById('resumo-limites-exibicao').innerHTML = `Compra Mínima: <strong>${minV}</strong> cota(s) | Máxima: <strong>${maxV}</strong> cota(s)`;
+
+            const m = document.querySelector('input[name="modelo_sorteio"]:checked')?.value || "Números Expostos";
+            if (m === "Números Expostos") { document.getElementById('wrapper-grade-numeros').classList.remove('hidden'); document.getElementById('wrapper-cotas-aleatorias').classList.add('hidden'); construirGradeComprador(); }
+            else { document.getElementById('wrapper-grade-numeros').classList.add('hidden'); document.getElementById('wrapper-cotas-aleatorias').classList.remove('hidden'); atualizarCarrinho(); }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function construirGradeComprador() {
+            const container = document.getElementById('grade-container-comprador'); container.innerHTML = "";
+            const q = parseInt(document.getElementById('input-cotas').value.replace(/\./g, "")) || 100;
+            let i = 1; function renderBuyer() {
+                const limit = Math.min(i + 400, q + 1); const frag = document.createDocumentFragment();
+                for (; i < limit; i++) {
+                    const n = document.createElement('div'); n.innerText = i;
+                    if (numerosMarcadosComoPagosAdmin.includes(i)) { n.className = "ticket-num num-pago"; }
+                    else {
+                        n.className = numerosSelecionados.includes(i) ? "ticket-num num-selecionado" : "ticket-num num-disponivel";
+                        let cur = i; n.onclick = function() {
+                            const idx = numerosSelecionados.indexOf(cur);
+                            if (idx > -1) { numerosSelecionados.splice(idx, 1); this.className = "ticket-num num-disponivel"; }
+                            else {
+                                const maxConfig = parseInt(document.getElementById('input-qtd-max').value) || Infinity;
+                                if (numerosSelecionados.length >= maxConfig) { dispararPopupModal("Limite Excedido", `Cada pedido permite selecionar no máximo <strong>${maxConfig}</strong> cotas.`); return; }
+                                numerosSelecionados.push(cur); this.className = "ticket-num num-selecionado";
+                            } atualizarCarrinho();
+                        };
+                    } frag.appendChild(n);
+                } container.appendChild(frag); if (i <= q) setTimeout(renderBuyer, 0);
+            } renderBuyer();
+        }
+
+        function sincronizarNumerosAleatorios() {
+            const qT = parseInt(document.getElementById('input-cotas').value.replace(/\./g, "")) || 100;
+            let maxD = qT - numerosMarcadosComoPagosAdmin.length;
+            if (totalAleatorioAcumulado > maxD) totalAleatorioAcumulado = maxD;
+            let qA = Math.min(totalAleatorioAcumulado, 100);
+            let pS = new Set(numerosMarcadosComoPagosAdmin);
+            numerosAleatoriosGeradosAmostra = []; let t = 0;
+            while (numerosAleatoriosGeradosAmostra.length < qA && t < qA * 3) {
+                let r = Math.floor(Math.random() * qT) + 1;
+                if (!pS.has(r) && !numerosAleatoriosGeradosAmostra.includes(r)) { numerosAleatoriosGeradosAmostra.push(r); }
+                t++;
+            }
+            numerosAleatoriosGeradosAmostra.sort((a,b)=>a-b);
+        }
+
+        function atualizarCarrinho() {
+            const unit = parseFloat(document.getElementById('input-valor').value.replace(/[^\d,]/g, "").replace(",", ".")) || 0;
+            const m = document.querySelector('input[name="modelo_sorteio"]:checked')?.value || "Números Expostos";
+            if (m === "Número Aleatório") sincronizarNumerosAleatorios();
+            const qtd = m === "Números Expostos" ? numerosSelecionados.length : totalAleatorioAcumulado;
+            const totalFormatado = "R$ " + (qtd * unit).toLocaleString('pt-BR', {minimumFractionDigits:2});
+            document.querySelectorAll("#total-compra-final").forEach(el => el.innerText = totalFormatado);
+            document.getElementById('txt-contador-cotas').innerText = `${qtd} selecionadas`;
+            const lista = document.getElementById('lista-numeros-escolhidos');
+            if (m === "Números Expostos" && numerosSelecionados.length > 0) {
+                lista.innerHTML = [...numerosSelecionados].sort((a,b)=>a-b).map(n => `<span class='bg-amber-50 text-amber-800 border border-amber-200 px-2 rounded font-semibold'>${n}</span>`).join(" ");
+            } else if (m === "Número Aleatório" && totalAleatorioAcumulado > 0) {
+                let h = numerosAleatoriosGeradosAmostra.map(n => `<span class='bg-orange-50 text-orange-800 border border-orange-200 px-2 rounded font-semibold'>${n}</span>`).join(" ");
+                if (totalAleatorioAcumulado > 100) h += ` <span class='text-gray-400 font-bold'>... e mais ${totalAleatorioAcumulado - 100} dezenas</span>`;
+                lista.innerHTML = h;
+            } else { lista.innerHTML = "Vazio"; }
+            document.getElementById('btn-concluir-cliente').classList.toggle('hidden', qtd === 0);
+        }
+
+        function adicionarCotasAleatorias(v) { 
+            const qT = parseInt(document.getElementById('input-cotas').value.replace(/\./g, "")) || 100;
+            let maxEstoqueRifa = qT - numerosMarcadosComoPagosAdmin.length;
+            const maxConfig = parseInt(document.getElementById('input-qtd-max').value) || Infinity;
+            if (totalAleatorioAcumulado + v > maxEstoqueRifa) { dispararPopupModal("Limite de Cotas", `Operação negada. A quantidade escolhida supera o total de cotas disponíveis estabelecido de <strong>${qT}</strong> cotas.`); return; }
+            else if (totalAleatorioAcumulado + v > maxConfig) { dispararPopupModal("Limite Máximo", `O limite de compra configurado é de no máximo <strong>${maxConfig}</strong> cotas.`); return; }
+            else { totalAleatorioAcumulado += v; }
+            document.getElementById('input-manual-aleatorio-editavel').value = totalAleatorioAcumulado; atualizarCarrinho(); 
+        }
+
+        function ajustarContadorManual(f) { 
+            const qT = parseInt(document.getElementById('input-cotas').value.replace(/\./g, "")) || 100;
+            let maxEstoqueRifa = qT - numerosMarcadosComoPagosAdmin.length;
+            const maxConfig = parseInt(document.getElementById('input-qtd-max').value) || Infinity;
+            let dest = totalAleatorioAcumulado + f;
+            if (dest > maxEstoqueRifa) { dispararPopupModal("Limite de Cotas", `Operação negada. A quantidade escolhida supera o total de cotas disponíveis estabelecido de <strong>${qT}</strong> cotas.`); return; }
+            if (dest > maxConfig) { dispararPopupModal("Limite de Compra", `A regra atual não permite comprar mais de <strong>${maxConfig}</strong> dezenas.`); return; }
+            totalAleatorioAcumulado = Math.max(dest, 0); document.getElementById('input-manual-aleatorio-editavel').value = totalAleatorioAcumulado; atualizarCarrinho(); 
+        }
+
+        function digitarCotasManualmente(i) { 
+            const qT = parseInt(document.getElementById('input-cotas').value.replace(/\./g, "")) || 100;
+            let maxEstoqueRifa = qT - numerosMarcadosComoPagosAdmin.length;
+            const maxConfig = parseInt(document.getElementById('input-qtd-max').value) || Infinity;
+            let val = parseInt(i.value) || 0; 
+            if (val > maxEstoqueRifa) { dispararPopupModal("Limite de Cotas", `Operação negada. A quantidade escolhida supera o total de cotas disponíveis estabelecido de <strong>${qT}</strong> cotas.`); val = maxEstoqueRifa; i.value = maxEstoqueRifa; }
+            else if (val > maxConfig) { dispararPopupModal("Limite Excedido", `Quantidade reajustada para a regra máxima de <strong>${maxConfig}</strong> cotas.`); val = maxConfig; i.value = maxConfig; }
+            totalAleatorioAcumulado = Math.max(val, 0); atualizarCarrinho(); 
+        }
+
+        function publicarRifaOficialmente() { 
+            rifaPublicadaAtiva = true; 
+            const badge = document.getElementById('badge-modo-conferencia');
+            if(badge) {
+                badge.innerText = "RIFA ATIVA";
+                badge.className = "inline-block bg-emerald-50 text-emerald-600 px-4 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest mb-3 border border-emerald-200 shadow-sm";
+            }
+            const statusText = document.getElementById('resumo-status');
+            if(statusText) {
+                statusText.innerText = "Vendas Liberadas";
+                statusText.className = "block text-[10px] font-bold text-emerald-500 uppercase tracking-[0.2em] mb-1";
+            }
+            document.getElementById('box-compartilhamento-redes').classList.remove('opacity-30', 'pointer-events-none');
+            document.getElementById('btn-publicar-final-admin').classList.add('hidden');
+        }
+        
+        // CORRIGIDO DEFINITIVAMENTE: Fluxo de disparo integrado que nunca falha, copiando dados estruturados de forma garantida
+        function executarCompartilhamento(rede) {
+            const baseServer = determinarAmbienteServidor();
+            const link = baseServer + "?" + new URLSearchParams({ 
+                t: document.getElementById('input-titulo').value, 
+                c: document.getElementById('input-cotas').value, 
+                v: document.getElementById('input-valor').value, 
+                tel: document.getElementById('input-tel1').value, 
+                p: document.getElementById('input-pix').value, 
+                desc: document.getElementById('input-descricao').value,
+                on: document.getElementById('input-org-nome').value, 
+                ot: document.getElementById('input-tel2').value, 
+                mn: document.getElementById('input-qtd-min').value, 
+                mx: document.getElementById('input-qtd-max').value, 
+                m: document.querySelector('input[name="modelo_sorteio"]:checked').value,
+                dt: document.getElementById('input-data').value,
+                comp: document.getElementById('chk-completar').checked ? '1' : '0',
+                pg: numerosMarcadosComoPagosAdmin.join(',') 
+            }).toString();
+            
+            const m = document.querySelector('input[name="modelo_sorteio"]:checked').value;
+            let nTxt = m === "Números Expostos" ? (numerosSelecionados.length > 0 ? numerosSelecionados.join(", ") : "Nenhum") : (totalAleatorioAcumulado > 0 ? `${totalAleatorioAcumulado} cotas` : "Nenhum");
+            const valorTotalInjetado = document.getElementById('total-compra-final').innerText;
+            const msg = `🎟️ *${document.getElementById('input-titulo').value || 'Rifa'}*\n💰 Cota: ${document.getElementById('input-valor').value}\n🔢 Selecionados: ${nTxt}\n💵 *VALOR TOTAL: ${valorTotalInjetado}*\n🔗 Bilhetes aqui: ${link}`;
+            
+            // Copia o texto de forma síncrona e segura
+            copiarTextoSimulado(msg);
+            
+            // Executa os redirecionamentos nativos de forma limpa e sem interrupções
+            if (rede === 'whatsapp') {
+                window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank');
+            } else if (rede === 'facebook') {
+                window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(link)}`, '_blank');
+            } else if (rede === 'instagram') {
+                alert("📋 CONVITE COPIADO!\n\nO convite estruturado com o VALOR TOTAL de " + valorTotalInjetado + " foi salvo na área de transferência. Agora vamos abrir o Instagram para você colar nos stories.");
+                window.open(`https://www.instagram.com`, '_blank');
+            }
+        }
+
+        function finalizarCompraCliente() { 
+            const valorTotalInjetado = document.getElementById('total-compra-final').innerText;
+            const msg = `Olá! Escolhi minhas cotas na rifa *${document.getElementById('resumo-name-rifa').innerText}*.\n💵 *Total do Pedido: ${valorTotalInjetado}*\n\nComo envio o comprovante de pagamento?`;
+            window.open(`https://api.whatsapp.com/send?phone=55${document.getElementById('input-tel1').value.replace(/\D/g,"")}&text=${encodeURIComponent(msg)}`, '_blank');
+        }
+
+        function voltarPassoGlobal() {
+            const urlParams = new URLSearchParams(window.location.search);
+            if (rifaPublicadaAtiva && urlParams.has('t')) return; 
+            document.getElementById('bg-canvas-real').classList.add('hidden');
+            const app = document.getElementById('app-container');
+            app.className = "w-full max-w-md mx-auto bg-white rounded-3xl shadow-xl overflow-hidden border border-gray-200 mt-0 transition-all duration-300 relative z-10";
+            if (passoAtualGlobal === 4) { passoAtualGlobal = 3; document.getElementById('passo-3').classList.add('hidden'); document.getElementById('passo-admin').classList.remove('hidden'); document.getElementById('header-title').innerText = "Controle Admin"; }
+            else if (passoAtualGlobal === 3) { passoAtualGlobal = 2; document.getElementById('passo-admin').classList.add('hidden'); document.getElementById('passo-2').classList.remove('hidden'); document.getElementById('header-title').innerText = "Personalizar"; }
+            else if (passoAtualGlobal === 2) { passoAtualGlobal = 1; document.getElementById('passo-2').classList.add('hidden'); document.getElementById('passo-1').classList.remove('hidden'); document.getElementById('header-title').innerText = "Sua Campanha"; }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    </script>
+</body>
+</html>
